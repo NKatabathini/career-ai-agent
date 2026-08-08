@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Career AI</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f5f7fb; color: #172033; }
+    header { background: #172033; color: white; padding: 20px 30px; }
+    main { max-width: 1100px; margin: 25px auto; padding: 0 20px; }
+    .card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 10px; margin: 6px 0 14px; border: 1px solid #ccd3df; border-radius: 7px; }
+    textarea { min-height: 180px; resize: vertical; }
+    button { background: #172033; color: white; border: 0; padding: 11px 18px; border-radius: 7px; cursor: pointer; }
+    button:hover { opacity: .9; }
+    .job { border-top: 1px solid #e5e9f0; padding: 15px 0; }
+    .score { font-size: 24px; font-weight: bold; }
+    .apply { color: #14804a; font-weight: bold; }
+    .review { color: #b36b00; font-weight: bold; }
+    .reject { color: #b42318; font-weight: bold; }
+    .pill { display: inline-block; background: #edf1f7; padding: 4px 8px; border-radius: 12px; margin: 2px; font-size: 12px; }
+    pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Naresh Career AI</h1>
+  <div>Local MVP — job matching and opportunity intelligence</div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Candidate Profile</h2>
+    <pre id="profile">Loading...</pre>
+  </section>
+
+  <section class="card">
+    <h2>Analyze a Job</h2>
+
+    <label>Company</label>
+    <input id="company" placeholder="Example: Microsoft">
+
+    <label>Role</label>
+    <input id="title" placeholder="Example: Staff Data Engineer">
+
+    <label>Location</label>
+    <input id="location" value="Hyderabad">
+
+    <label>Job URL (optional)</label>
+    <input id="url" placeholder="https://...">
+
+    <label>Job Description</label>
+    <textarea id="description" placeholder="Paste the complete job description here..."></textarea>
+
+    <button onclick="analyze()">Analyze Job</button>
+    <div id="result"></div>
+  </section>
+
+  <section class="card">
+    <h2>Analyzed Opportunities</h2>
+    <div id="jobs">Loading...</div>
+  </section>
+</main>
+
+<script>
+async function loadProfile() {
+  const r = await fetch('/api/candidate');
+  const data = await r.json();
+  document.getElementById('profile').textContent =
+    JSON.stringify(data, null, 2);
+}
+
+function recommendationClass(value) {
+  if (value === 'APPLY') return 'apply';
+  if (value === 'REVIEW' || value === 'MAYBE') return 'review';
+  return 'reject';
+}
+
+function renderJob(j) {
+  const matched = (j.matched_skills || [])
+    .map(x => `<span class="pill">${escapeHtml(x)}</span>`).join('');
+
+  const missing = (j.missing_skills || [])
+    .map(x => `<span class="pill">${escapeHtml(x)}</span>`).join('');
+
+  return `
+    <div class="job">
+      <h3>${escapeHtml(j.title)} — ${escapeHtml(j.company)}</h3>
+      <div>${escapeHtml(j.location || '')}</div>
+      <p>
+        <span class="score">${j.match_score}/100</span>
+        &nbsp;
+        <span class="${recommendationClass(j.recommendation)}">
+          ${escapeHtml(j.recommendation)}
+        </span>
+      </p>
+      <p><b>Matched:</b><br>${matched || 'None'}</p>
+      <p><b>Missing:</b><br>${missing || 'None identified'}</p>
+      <p><b>Reason:</b> ${escapeHtml(j.reason)}</p>
+      <p><b>Strengths:</b> ${escapeHtml((j.strengths || []).join('; '))}</p>
+      <p><b>Risks:</b> ${escapeHtml((j.risks || []).join('; '))}</p>
+      ${j.url ? `<a href="${escapeAttr(j.url)}" target="_blank">Open job</a>` : ''}
+    </div>
+  `;
+}
+
+async function loadJobs() {
+  const r = await fetch('/api/jobs');
+  const jobs = await r.json();
+
+  document.getElementById('jobs').innerHTML =
+    jobs.length ? jobs.map(renderJob).join('') : 'No analyzed jobs yet.';
+}
+
+async function analyze() {
+  const result = document.getElementById('result');
+  result.textContent = 'Analyzing...';
+
+  const payload = {
+    company: document.getElementById('company').value,
+    title: document.getElementById('title').value,
+    location: document.getElementById('location').value,
+    url: document.getElementById('url').value || null,
+    description: document.getElementById('description').value
+  };
+
+  try {
+    const r = await fetch('/api/jobs/analyze', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+
+    const data = await r.json();
+
+    if (!r.ok) {
+      throw new Error(data.detail || 'Request failed');
+    }
+
+    result.innerHTML = renderJob(data);
+    await loadJobs();
+  } catch (e) {
+    result.textContent = 'Error: ' + e.message;
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function escapeAttr(value) {
+  return escapeHtml(value);
+}
+
+loadProfile();
+loadJobs();
+</script>
+</body>
+</html>
