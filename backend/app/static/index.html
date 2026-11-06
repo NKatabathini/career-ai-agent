@@ -57,6 +57,18 @@
   </section>
 
   <section class="card">
+    <h2>Search LinkedIn (RapidAPI)</h2>
+    <label>Keyword</label>
+    <input id="search-keyword" placeholder="Example: Data Engineer">
+    
+    <label>Location</label>
+    <input id="search-location" value="United States">
+    
+    <button onclick="searchLinkedIn()">Search & Analyze</button>
+    <div id="search-result"></div>
+  </section>
+
+  <section class="card">
     <h2>Analyzed Opportunities</h2>
     <div id="jobs">Loading...</div>
   </section>
@@ -138,6 +150,35 @@ async function analyze() {
     }
 
     result.innerHTML = renderJob(data);
+    await loadJobs();
+  } catch (e) {
+    result.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function searchLinkedIn() {
+  const result = document.getElementById('search-result');
+  result.textContent = 'Searching LinkedIn... (this may take a minute)';
+
+  const payload = {
+    keyword: document.getElementById('search-keyword').value,
+    location: document.getElementById('search-location').value
+  };
+
+  try {
+    const r = await fetch('/api/jobs/search', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+
+    const data = await r.json();
+
+    if (!r.ok) {
+      throw new Error(data.detail || 'Request failed');
+    }
+
+    result.innerHTML = 'Successfully fetched and analyzed top ' + data.length + ' jobs!';
     await loadJobs();
   } catch (e) {
     result.textContent = 'Error: ' + e.message;
